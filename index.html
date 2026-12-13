@@ -123,6 +123,31 @@ function parse(text,swap){
   return {pairs:out,skipped};
 }
 
+// ---------- CSV files ----------
+async function readText(f){
+  const buf=await f.arrayBuffer();
+  try{return new TextDecoder('utf-8',{fatal:true}).decode(buf)}
+  catch(e){ // older Excel CSV: Polish Windows (1250) or Western (1252); pick the one that reads as real letters
+    const a=new TextDecoder('windows-1250').decode(buf),b=new TextDecoder('windows-1252').decode(buf);
+    const score=(t,re)=>(t.match(re)||[]).length;
+    return score(a,/[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/g)>score(b,/[ãõáàâéêíóôúçÃÕÁÀÂÉÊÍÓÔÚÇñü]/g)?a:b}
+}
+function readCSV(text){
+  text=text.replace(/^\uFEFF/,'');
+  const first=text.split(/\r?\n/).find(l=>l.trim())||'';
+  const cnt=ch=>first.split(ch).length-1;
+  const sep=cnt('\t')?'\t':cnt(';')>=cnt(',')&&cnt(';')?';':',';
+  const rows=[];let row=[],cell='',q=false;
+  for(let i=0;i<text.length;i++){const ch=text[i];
+    if(q){if(ch==='"'){if(text[i+1]==='"'){cell+='"';i++}else q=false}else cell+=ch}
+    else if(ch==='"'&&cell==='')q=true;
+    else if(ch===sep){row.push(cell);cell=''}
+    else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&text[i+1]==='\n')i++;row.push(cell);rows.push(row);row=[];cell=''}
+    else cell+=ch}
+  if(cell!==''||row.length){row.push(cell);rows.push(row)}
+  return rows;
+}
+
 // ---------- scheduling ----------
 const now=()=>Date.now();
 const isNew=c=>!c.seen;
@@ -226,7 +251,9 @@ function render(){
       <label for="lg">Language of the first column</label><select id="lg">${LANGS.map(([k,t])=>`<option value="${k}" ${(d?d.lang:'pt-PT')===k?'selected':''}>${t}</option>`).join('')}</select>
       <p class="hint">Used for the speaker button that reads words aloud.</p>`}
       <label for="tx">${editing?'Words':'Paste your words'}</label>
-      <p class="hint">Copy two columns in Excel and paste here. One word per line. If you type by hand, separate with <b>=</b> or <b>;</b>, like <i>casa = house</i>.</p>
+      <p class="hint">Copy two columns in Excel and paste here, or choose a CSV file. One word per line. If you type by hand, separate with <b>=</b> or <b>;</b>, like <i>casa = house</i>.</p>
+      <div class="row" style="margin-bottom:10px"><label class="btn" for="fi" style="margin:0;text-align:center;flex:none">Choose CSV file</label><span class="hint" id="fn">or paste below</span></div>
+      <input type="file" id="fi" accept=".csv,.tsv,.txt,text/csv,text/plain,text/tab-separated-values" style="position:absolute;width:1px;height:1px;opacity:0">
       <textarea id="tx" placeholder="obrigado&#9;thank you&#10;a casa&#9;house" autocapitalize="off" autocorrect="off" spellcheck="false">${esc(pre)}</textarea>
       <label style="font-weight:400;display:flex;gap:10px;align-items:center"><input type="checkbox" id="sw" style="width:22px;height:22px"> Swap columns (translation was in the first column)</label>
       <div id="pv"></div>
@@ -234,6 +261,16 @@ function render(){
     const upd=()=>{const r=parse($('tx').value,$('sw').checked);
       $('pv').innerHTML=r.pairs.length||r.skipped?`<p class="hint">${r.pairs.length} words found${r.skipped?`, ${r.skipped} line${r.skipped>1?'s':''} skipped (no second column)`:''}</p><div class="preview">${r.pairs.slice(0,60).map(p=>`<div><span>${esc(p[0])}</span><span>${esc(p[1])}</span></div>`).join('')}</div>`:''};
     $('tx').oninput=upd;$('sw').onchange=upd;upd();
+    $('fi').onchange=async()=>{const f=$('fi').files[0];if(!f)return;
+      try{const rows=readCSV(await readText(f));
+        const lines=rows.map(r=>r.map(x=>x.replace(/[\t\n]+/g,' ').trim()).filter(Boolean)).filter(r=>r.length>=2).map(r=>r[0]+'\t'+r.slice(1).join(', '));
+        if(!lines.length)return toast('No words found in that file. It needs two columns.');
+        const t=$('tx');t.value=(t.value.trim()?t.value.replace(/\s*$/,'\n'):'')+lines.join('\n');
+        $('fn').textContent=f.name;
+        if($('nm')&&!$('nm').value.trim())$('nm').value=f.name.replace(/\.[^.]+$/,'');
+        upd();
+      }catch(e){toast('Could not read that file.')}
+      $('fi').value='';};
     $('ok').onclick=()=>{
       const r=parse($('tx').value,$('sw').checked);
       if(adding){if(!r.pairs.length)return toast('No words found. Each line needs two columns.');
