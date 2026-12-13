@@ -59,6 +59,10 @@ label{display:block;font-weight:600;margin:14px 0 6px}
 .prog{height:6px;background:var(--line);border-radius:99px;overflow:hidden;margin-bottom:12px}
 .prog i{display:block;height:100%;background:var(--sun);transition:width .3s}
 .top{display:flex;justify-content:space-between;color:var(--soft);font-size:14px;margin-bottom:6px}
+.opts{display:grid;gap:10px;margin-top:14px}
+.opts button{display:flex;gap:12px;align-items:center;text-align:left;min-height:56px;font-weight:500;font-size:17px}
+.opts button b{flex:none;width:30px;height:30px;border-radius:50%;background:var(--blue2);display:grid;place-items:center;font-size:14px}
+.opts button.ok,.opts button.bad{opacity:1}.opts button.ok b,.opts button.bad b{background:rgba(255,255,255,.25)}
 .grade{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
 .grade button{min-height:58px;font-size:17px}
 .res{border-radius:14px;padding:12px 14px;margin-top:12px;font-weight:600}
@@ -220,6 +224,7 @@ function render(){
       <div class="big">
         <button class="pri" id="learn">Learn <small>${c.due} due + ${newAvail} new</small></button>
         <button id="flip">Flashcards <small>all ${d.cards.length}, tap to flip</small></button>
+        <button id="quiz" ${d.cards.length<4?'disabled':''}>Quiz <small>${d.cards.length<4?'needs 4+ words':'pick A, B, C or D'}</small></button>
         <button id="write">Write <small>type the answer</small></button>
         <button id="weak" ${c.learning?'':'disabled'}>Practise weak words <small>${c.learning} still learning</small></button>
       </div>
@@ -234,6 +239,7 @@ function render(){
       if(!q.length)return toast('Nothing due right now. Come back later, or use Flashcards to practise everything.');
       start(d,q,'mixed')};
     $('flip').onclick=()=>start(d,shuffle([...d.cards]),'flip');
+    $('quiz').onclick=()=>start(d,shuffle([...d.cards]),'abcd');
     $('write').onclick=()=>start(d,shuffle([...d.cards]),'write');
     $('weak').onclick=()=>start(d,shuffle(d.cards.filter(x=>status(x)==='learning')),'mixed');
     $('add').onclick=()=>go({name:'edit',id:d.id,add:true});
@@ -317,11 +323,21 @@ function renderStudy(){
   const c=s.queue[0],dir=sideOf(s,c);
   const q=dir==='fb'?c.f:c.b, a=dir==='fb'?c.b:c.f;
   const typing=s.mode==='write'||(s.mode==='mixed'&&(c.box||0)>=2);
+  const choice=d.cards.length>=4&&(s.mode==='abcd'||(s.mode==='mixed'&&(c.box||0)===1));
   const doneN=s.doneIds.size;
   head(d.name,true,false);
   const qSpeak=dir==='fb'&&d.lang, aSpeak=dir==='bf'&&d.lang;
   let body;
-  if(!typing){
+  if(choice){
+    if(!s.opts){const pool=[...new Set(d.cards.filter(x=>x!==c).map(x=>dir==='fb'?x.b:x.f))].filter(x=>x!==a);
+      s.opts=shuffle([a,...shuffle(pool).slice(0,3)]);s.picked=null}
+    const pk=s.picked;
+    body=`<div class="card" style="min-height:min(30vh,240px);cursor:default">
+      ${qSpeak?`<button class="spk" id="sq" aria-label="Say it">${SPK}</button>`:''}
+      <div class="w">${esc(q)}</div></div>
+      <div class="opts">${s.opts.map((o,i)=>`<button data-i="${i}" class="${pk==null?'':o===a?'ok':i===pk?'bad':''}" ${pk==null?'':'disabled'}><b>${'ABCD'[i]}</b><span>${esc(o)}</span></button>`).join('')}</div>
+      ${pk!=null&&s.opts[pk]!==a?`<div class="grade" style="grid-template-columns:1fr"><button class="pri" id="nx">Next</button></div>`:''}`;
+  } else if(!typing){
     body=`<div class="card" id="cd" role="button" tabindex="0" aria-label="Flip card">
       ${qSpeak?`<button class="spk" id="sq" aria-label="Say it">${SPK}</button>`:''}
       <div class="w">${esc(q)}</div>
@@ -342,7 +358,11 @@ function renderStudy(){
   const say=(e,t)=>{e&&e.stopPropagation();speak(t,d.lang)};
   if($('sq'))$('sq').onclick=e=>say(e,c.f);
   if($('sa'))$('sa').onclick=e=>say(e,c.f);
-  if(!typing){
+  if(choice){
+    app.querySelectorAll('.opts button').forEach(b=>b.onclick=()=>{if(s.picked!=null)return;s.picked=+b.dataset.i;const ok=s.opts[s.picked]===a;
+      if(aSpeak)speak(c.f,d.lang);renderStudy();if(ok)setTimeout(()=>{if(view.s===s&&s.queue[0]===c)answer(true)},700)});
+    if($('nx'))$('nx').onclick=()=>answer(false);
+  } else if(!typing){
     const flip=()=>{if(!s.shown){s.shown=true;if(aSpeak&&s.auto)speak(c.f,d.lang);renderStudy()}else{s.shown=false;renderStudy()}};
     $('cd').onclick=flip;$('cd').onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();flip()}};
     if($('show'))$('show').onclick=flip;
@@ -368,7 +388,7 @@ function answer(right){
   if(first)grade(c,right);else if(right&&!c.box){c.box=1;c.due=now()+DAY-36e5}
   if(right)s.doneIds.add(c.id);
   else{const pos=Math.min(s.queue.length,3+Math.floor(Math.random()*3));s.queue.splice(pos,0,c)}
-  s.shown=false;s.typed=null;delete c._d;save();renderStudy();
+  s.shown=false;s.typed=null;s.opts=null;s.picked=null;delete c._d;save();renderStudy();
 }
 
 // ---------- small dialogs ----------
