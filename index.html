@@ -4,19 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Flashcards</title>
-<meta name="claude:search" content="An offline flashcard app for learning vocabulary on a phone. Paste two columns copied from Excel to make a deck, then study with flip cards, a typing quiz and spaced repetition that sorts words into known and still learning. Bold blue and white tiles, big touch buttons. Similar to Quizlet or Anki.">
-<meta name="theme-color" content="#1d4fa0">
+<meta name="claude:search" content="An offline flashcard app for learning vocabulary on a phone. Paste two columns copied from Excel to make a deck, then study with flip cards, a typing quiz and spaced repetition that sorts words into known and still learning. Violet and pink tiles, big touch buttons. Similar to Quizlet or Anki.">
+<meta name="theme-color" content="#7c3aed">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Flashcards">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f4f6fb,#0c1424);--panel:light-dark(#fff,#16213a);--ink:light-dark(#0f1a2e,#eef2fa);--soft:light-dark(#5a6680,#a5b0c8);--line:light-dark(#dfe4ef,#26324f);--blue:#1d4fa0;--blue2:light-dark(#e3ebf8,#1c2c52);--sun:#f3b81b;--ok:#1d8a4e;--bad:#c8372d}
+:root{color-scheme:light dark;--bg:light-dark(#fbf6ff,#140d22);--panel:light-dark(#fff,#221838);--ink:light-dark(#22123a,#f6effe);--soft:light-dark(#6e5d87,#b9a8d2);--line:light-dark(#ebdff8,#3a2b57);--blue:#7c3aed;--blue2:light-dark(#f1e7fe,#35245c);--sun:#ec4899;--ok:#1d8a4e;--bad:#c8372d}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
-header{background:var(--blue);color:#fff;padding:14px 16px;padding-top:max(14px,env(safe-area-inset-top));display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5}
+header{background:linear-gradient(120deg,#7c3aed,#db2777);color:#fff;padding:14px 16px;padding-top:max(14px,env(safe-area-inset-top));display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5}
 header h1{font-size:20px;margin:0;flex:1;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 header button,header button.ghost{background:rgba(255,255,255,.15);color:#fff;border:0}
 main{max-width:640px;margin:0 auto;padding:16px 16px 40px}
@@ -36,7 +36,7 @@ label{display:block;font-weight:600;margin:14px 0 6px}
 .col{display:grid;gap:10px}
 .deck{display:flex;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px;cursor:pointer;width:100%;text-align:left;font-weight:400}
 .deck b{display:block;font-size:18px}
-.deck .due{background:var(--sun);color:#1a1300;border-radius:99px;padding:2px 10px;font-weight:700;font-size:14px;white-space:nowrap}
+.deck .due{background:var(--sun);color:#fff;border-radius:99px;padding:2px 10px;font-weight:700;font-size:14px;white-space:nowrap}
 .bar{display:flex;height:10px;border-radius:99px;overflow:hidden;background:var(--line);margin-top:8px}
 .bar i{display:block;height:100%}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
@@ -49,11 +49,11 @@ label{display:block;font-weight:600;margin:14px 0 6px}
 .seg{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--panel)}
 .seg button{flex:1;border:0;border-radius:0;padding:8px 6px;font-size:14px;min-height:44px}
 .seg button[aria-pressed=true]{background:var(--blue);color:#fff}
-.card{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:22px;min-height:min(52vh,420px);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px 18px;text-align:center;cursor:pointer;box-shadow:0 6px 20px rgba(15,26,46,.08);user-select:none}
+.card{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:22px;min-height:min(52vh,420px);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px 18px;text-align:center;cursor:pointer;box-shadow:0 6px 20px rgba(124,58,237,.10);user-select:none}
 .card .side{font-size:13px;color:var(--soft);position:absolute;top:12px;left:16px}
 .card .w{font-size:clamp(26px,8vw,40px);font-weight:700;line-height:1.15;overflow-wrap:anywhere}
 .card .a{font-size:clamp(20px,6vw,28px);margin-top:18px;padding-top:18px;border-top:2px dashed var(--line);width:100%;overflow-wrap:anywhere;color:var(--blue)}
-:root:not([data-theme=light]) .card .a{color:light-dark(var(--blue),#8fb4ff)}
+:root:not([data-theme=light]) .card .a{color:light-dark(var(--blue),#c4a5ff)}
 .card .tap{position:absolute;bottom:12px;font-size:13px;color:var(--soft)}
 .spk{position:absolute;top:6px;right:6px;border:0;background:transparent;color:var(--soft);padding:8px;min-height:44px;min-width:44px}
 .prog{height:6px;background:var(--line);border-radius:99px;overflow:hidden;margin-bottom:12px}
@@ -218,7 +218,7 @@ function render(){
     const c=counts(d);d.dir=d.dir||'fb';
     const newAvail=Math.min(c.new,20);
     app.innerHTML=`
-      <div class="stats"><div><b style="color:var(--ok)">${c.known}</b><span>Known</span></div><div><b style="color:#c48d00">${c.learning}</b><span>Still learning</span></div><div><b>${c.new}</b><span>New</span></div></div>
+      <div class="stats"><div><b style="color:var(--ok)">${c.known}</b><span>Known</span></div><div><b style="color:#db2777">${c.learning}</b><span>Still learning</span></div><div><b>${c.new}</b><span>New</span></div></div>
       <label>Show first</label>
       <div class="seg" id="dir">${[['fb','Word'],['bf','Translation'],['mix','Mixed']].map(([k,t])=>`<button data-k="${k}" aria-pressed="${d.dir===k}">${t}</button>`).join('')}</div>
       <div class="big">
@@ -297,7 +297,7 @@ function render(){
     const s=v.s;head(s.deck.name,true,false);
     const c=counts(s.deck);
     app.innerHTML=`<div class="empty" style="padding-top:24px"><b>Round finished</b>${s.right} right first time out of ${s.total}</div>
-      <div class="stats"><div><b style="color:var(--ok)">${c.known}</b><span>Known</span></div><div><b style="color:#c48d00">${c.learning}</b><span>Still learning</span></div><div><b>${c.new}</b><span>New</span></div></div>
+      <div class="stats"><div><b style="color:var(--ok)">${c.known}</b><span>Known</span></div><div><b style="color:#db2777">${c.learning}</b><span>Still learning</span></div><div><b>${c.new}</b><span>New</span></div></div>
       ${s.missed.length?`<h2>Words to look at again</h2><div class="list">${s.missed.map(x=>`<div><span>${esc(x.f)}</span><span style="color:var(--soft)">${esc(x.b)}</span><span></span></div>`).join('')}</div>`:''}
       <div class="big"><button class="pri" id="again" ${s.missed.length?'':'hidden'}>Practise these ${s.missed.length} again</button><button id="bk">Back to deck</button></div>`;
     $('again').onclick=()=>start(s.deck,shuffle([...s.missed]),s.mode);
