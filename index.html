@@ -108,9 +108,9 @@ function splitLine(l){
   else if(/\s=\s|=/.test(l))p=l.split('=');
   else if(/\s[-–—]\s/.test(l))p=l.split(/\s[-–—]\s/);
   else return null;
-  const parts=p.map(clean).filter(x=>x!=='');
+  const parts=p.map(clean);if(!parts[0]||!parts[1])return null;
   if(parts.length<2)return null;
-  return [parts[0],parts.slice(1).join(', ')];
+  return [parts[0],parts[1]]; // extra columns (type, chapter...) are ignored
 }
 function parse(text,swap){
   const out=[];let skipped=0;
@@ -263,7 +263,7 @@ function render(){
     $('tx').oninput=upd;$('sw').onchange=upd;upd();
     $('fi').onchange=async()=>{const f=$('fi').files[0];if(!f)return;
       try{const rows=readCSV(await readText(f));
-        const lines=rows.map(r=>r.map(x=>x.replace(/[\t\n]+/g,' ').trim()).filter(Boolean)).filter(r=>r.length>=2).map(r=>r[0]+'\t'+r.slice(1).join(', '));
+        const lines=rows.map(r=>r.map(x=>x.replace(/[\t\n]+/g,' ').trim())).filter(r=>r[0]&&r[1]).map(r=>r[0]+'\t'+r[1]);
         if(!lines.length)return toast('No words found in that file. It needs two columns.');
         const t=$('tx');t.value=(t.value.trim()?t.value.replace(/\s*$/,'\n'):'')+lines.join('\n');
         $('fn').textContent=f.name;
