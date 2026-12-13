@@ -226,6 +226,7 @@ function render(){
         <button id="flip">Flashcards <small>all ${d.cards.length}, tap to flip</small></button>
         <button id="quiz" ${d.cards.length<4?'disabled':''}>Quiz <small>${d.cards.length<4?'needs 4+ words':'pick A, B, C or D'}</small></button>
         <button id="write">Write <small>type the answer</small></button>
+        <button id="sent">Write sentences <small>${(d.sentences||[]).length?`${d.sentences.length} written`:'use your words'}</small></button>
         <button id="weak" ${c.learning?'':'disabled'}>Practise weak words <small>${c.learning} still learning</small></button>
       </div>
       <h2>Words</h2>
@@ -242,6 +243,7 @@ function render(){
     $('quiz').onclick=()=>start(d,shuffle([...d.cards]),'abcd');
     $('write').onclick=()=>start(d,shuffle([...d.cards]),'write');
     $('weak').onclick=()=>start(d,shuffle(d.cards.filter(x=>status(x)==='learning')),'mixed');
+    $('sent').onclick=()=>go({name:'sent',id:d.id});
     $('add').onclick=()=>go({name:'edit',id:d.id,add:true});
     $('ed').onclick=()=>go({name:'edit',id:d.id});
     $('reset').onclick=()=>ask('Reset progress for this deck? All words go back to new.','Reset',()=>{d.cards.forEach(x=>{x.box=0;x.due=0;x.seen=0});save();render()});
@@ -293,6 +295,7 @@ function render(){
     };
   }
   else if(v.name==='study') renderStudy();
+  else if(v.name==='sent') renderSent();
   else if(v.name==='done'){
     const s=v.s;head(s.deck.name,true,false);
     const c=counts(s.deck);
@@ -391,6 +394,51 @@ function answer(right){
   s.shown=false;s.typed=null;s.opts=null;s.picked=null;delete c._d;save();renderStudy();
 }
 
+// ---------- sentence practice ----------
+const LANGNAME={'pt-PT':'European Portuguese','pt-BR':'Brazilian Portuguese','es-ES':'Spanish','en-GB':'English','de-DE':'German','fr-FR':'French','it-IT':'Italian','pl-PL':'Polish','nl-NL':'Dutch','sv-SE':'Swedish'};
+function pickWords(d){
+  const seen=d.cards.filter(c=>c.seen), pool=seen.length>=3?seen:d.cards;
+  return shuffle([...pool]).slice(0,Math.min(3,pool.length)).map(c=>c.id);
+}
+function usedWord(text,f){
+  const t=strip(norm(text)); const parts=strip(norm(f.split('/')[0])).replace(/^(o|a|os|as|um|uma|the|to|el|la|der|die|das|le|les)\s+/,'').split(' ').filter(w=>w.length>=3);
+  if(!parts.length)return false;
+  return parts.every(w=>t.includes(w.slice(0,Math.max(3,w.length-2))));
+}
+function renderSent(){
+  const v=view,d=deckById(v.id),app=$('app');if(!d)return go({name:'home'});
+  head('Write sentences',true,false);
+  d.sentences=d.sentences||[];
+  if(!v.words||v.words.some(id=>!d.cards.find(c=>c.id===id)))v.words=pickWords(d);
+  const ws=v.words.map(id=>d.cards.find(c=>c.id===id));
+  const draft=v.draft||'';
+  app.innerHTML=`
+    <p class="hint" style="margin-top:0">Write one or more sentences in ${esc(LANGNAME[d.lang]||'the language you are learning')} using these words. They light up as you use them.</p>
+    <div class="col" id="ws">${ws.map(c=>`<div class="deck" style="cursor:default;margin:0" data-f="${esc(c.f)}"><span style="flex:1"><b>${esc(c.f)}</b><span class="hint">${v.hide?'tap Show to see the meaning':esc(c.b)}</span></span><span class="dot" style="width:14px;height:14px"></span></div>`).join('')}</div>
+    <div class="row" style="margin-top:10px"><button id="nw2">Different words</button><button id="hd">${v.hide?'Show meanings':'Hide meanings'}</button></div>
+    <label for="st">Your sentence</label>
+    <textarea id="st" style="min-height:120px;font-family:inherit;font-size:17px" autocapitalize="sentences" placeholder="Escreve aqui…">${esc(draft)}</textarea>
+    <div class="row" style="margin-top:10px"><button class="pri" id="sv">Save and get new words</button></div>
+    <h2>Check your sentences</h2>
+    <p class="hint">The app can't correct free sentences by itself offline. When you have internet, tap <b>Copy for checking</b> and paste it into Claude (or any AI chat) to get corrections with explanations.</p>
+    <div class="row"><button id="cpy" ${d.sentences.length?'':'disabled'}>Copy for checking</button><button id="clr" class="ghost" ${d.sentences.length?'':'disabled'}>Clear list</button></div>
+    <div class="list" style="margin-top:12px">${d.sentences.slice().reverse().map((x,i)=>`<div style="grid-template-columns:minmax(0,1fr) auto"><span>${esc(x.t)}<span class="hint" style="display:block;margin:2px 0 0">${esc(x.w.join(', '))}</span></span><button class="ghost" data-i="${d.sentences.length-1-i}" aria-label="Delete sentence">&times;</button></div>`).join('')||'<div style="display:block;color:var(--soft)">No sentences yet.</div>'}</div>`;
+  const mark=()=>{const t=$('st').value;v.draft=t;app.querySelectorAll('#ws .deck').forEach(el=>{const on=usedWord(t,el.dataset.f);el.querySelector('.dot').style.background=on?'var(--ok)':'var(--line)';el.style.borderColor=on?'var(--ok)':''})};
+  $('st').oninput=mark;mark();
+  $('nw2').onclick=()=>{v.words=pickWords(d);renderSent()};
+  $('hd').onclick=()=>{v.hide=!v.hide;renderSent()};
+  $('sv').onclick=()=>{const t=$('st').value.trim();if(!t)return toast('Write a sentence first.');
+    d.sentences.push({t,w:ws.map(c=>c.f),at:now()});save();v.draft='';v.words=pickWords(d);renderSent();toast('Saved')};
+  app.querySelectorAll('.list button[data-i]').forEach(b=>b.onclick=()=>{d.sentences.splice(+b.dataset.i,1);save();renderSent()});
+  $('clr').onclick=()=>ask('Clear all saved sentences for this deck?','Clear',()=>{d.sentences=[];save();renderSent()});
+  $('cpy').onclick=async()=>{
+    const lang=LANGNAME[d.lang]||'the language I am learning';
+    const txt=`I am learning ${lang}. Please check these sentences I wrote. For each one, give the corrected version and briefly explain any mistakes (grammar, word choice, spelling). If a sentence is correct, say so and suggest a more natural version if there is one.\n\n`+d.sentences.map((x,i)=>`${i+1}. ${x.t}   (words: ${x.w.join(', ')})`).join('\n');
+    try{await navigator.clipboard.writeText(txt);toast('Copied. Paste it into Claude to get corrections.')}
+    catch(e){ $('modal').innerHTML=`<div class="modal"><div><p style="margin-top:0">Copy this text:</p><textarea id="ct" style="min-height:160px">${esc(txt)}</textarea><div class="row" style="margin-top:10px"><button class="pri" id="cc">Close</button></div></div></div>`;$('ct').select();$('cc').onclick=()=>$('modal').innerHTML=''}
+  };
+}
+
 // ---------- small dialogs ----------
 function ask(msg,okText,fn){
   $('modal').innerHTML=`<div class="modal"><div><p style="margin-top:0">${esc(msg)}</p><div class="row"><button id="mc">Cancel</button><button class="bad" id="mo">${esc(okText)}</button></div></div></div>`;
@@ -426,7 +474,7 @@ a rua\tstreet
 falar\tto speak
 cansado\ttired`;
 
-$('back').onclick=()=>{const v=view;if(v.name==='study'||v.name==='done')go({name:'deck',id:(v.s.deck).id});else if(v.name==='edit'&&v.id)go({name:'deck',id:v.id});else go({name:'home'})};
+$('back').onclick=()=>{const v=view;if(v.name==='sent')go({name:'deck',id:v.id});else if(v.name==='study'||v.name==='done')go({name:'deck',id:(v.s.deck).id});else if(v.name==='edit'&&v.id)go({name:'deck',id:v.id});else go({name:'home'})};
 $('menu').onclick=backup;
 try{speechSynthesis.getVoices()}catch(e){}
 render();
