@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flashcards</title>
+<meta name="claude:search" content="An offline flashcard app for learning vocabulary on a phone. Paste two columns copied from Excel to make a deck, then study with flip cards, a typing quiz and spaced repetition that sorts words into known and still learning. Bold blue and white tiles, big touch buttons. Similar to Quizlet or Anki.">
+<meta name="theme-color" content="#1d4fa0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Flashcards">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f6fb,#0c1424);--panel:light-dark(#fff,#16213a);--ink:light-dark(#0f1a2e,#eef2fa);--soft:light-dark(#5a6680,#a5b0c8);--line:light-dark(#dfe4ef,#26324f);--blue:#1d4fa0;--blue2:light-dark(#e3ebf8,#1c2c52);--sun:#f3b81b;--ok:#1d8a4e;--bad:#c8372d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+header{background:var(--blue);color:#fff;padding:14px 16px;padding-top:max(14px,env(safe-area-inset-top));display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5}
+header h1{font-size:20px;margin:0;flex:1;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+header button,header button.ghost{background:rgba(255,255,255,.15);color:#fff;border:0}
+main{max-width:640px;margin:0 auto;padding:16px 16px 40px}
+button,.btn{font:inherit;font-weight:600;min-height:44px;padding:10px 16px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+button.pri{background:var(--blue);color:#fff;border-color:var(--blue)}
+button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+button.bad{background:var(--bad);color:#fff;border-color:var(--bad)}
+button.ghost{background:transparent;border-color:transparent;color:var(--soft)}
+button:disabled{opacity:.45}
+input,textarea,select{font:inherit;font-size:16px;width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+textarea{min-height:180px;resize:vertical;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:15px}
+label{display:block;font-weight:600;margin:14px 0 6px}
+.hint{color:var(--soft);font-size:14px;margin:6px 0}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.row>*{flex:1}
+.col{display:grid;gap:10px}
+.deck{display:flex;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px;cursor:pointer;width:100%;text-align:left;font-weight:400}
+.deck b{display:block;font-size:18px}
+.deck .due{background:var(--sun);color:#1a1300;border-radius:99px;padding:2px 10px;font-weight:700;font-size:14px;white-space:nowrap}
+.bar{display:flex;height:10px;border-radius:99px;overflow:hidden;background:var(--line);margin-top:8px}
+.bar i{display:block;height:100%}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.stats div{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px;text-align:center}
+.stats b{display:block;font-size:26px;line-height:1.1}
+.stats span{font-size:13px;color:var(--soft)}
+.big{display:grid;gap:10px;margin:16px 0}
+.big button{min-height:60px;font-size:18px;text-align:left;display:flex;justify-content:space-between;align-items:center}
+.big small{font-weight:400;opacity:.8;font-size:14px}
+.seg{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--panel)}
+.seg button{flex:1;border:0;border-radius:0;padding:8px 6px;font-size:14px;min-height:44px}
+.seg button[aria-pressed=true]{background:var(--blue);color:#fff}
+.card{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:22px;min-height:min(52vh,420px);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px 18px;text-align:center;cursor:pointer;box-shadow:0 6px 20px rgba(15,26,46,.08);user-select:none}
+.card .side{font-size:13px;color:var(--soft);position:absolute;top:12px;left:16px}
+.card .w{font-size:clamp(26px,8vw,40px);font-weight:700;line-height:1.15;overflow-wrap:anywhere}
+.card .a{font-size:clamp(20px,6vw,28px);margin-top:18px;padding-top:18px;border-top:2px dashed var(--line);width:100%;overflow-wrap:anywhere;color:var(--blue)}
+:root:not([data-theme=light]) .card .a{color:light-dark(var(--blue),#8fb4ff)}
+.card .tap{position:absolute;bottom:12px;font-size:13px;color:var(--soft)}
+.spk{position:absolute;top:6px;right:6px;border:0;background:transparent;color:var(--soft);padding:8px;min-height:44px;min-width:44px}
+.prog{height:6px;background:var(--line);border-radius:99px;overflow:hidden;margin-bottom:12px}
+.prog i{display:block;height:100%;background:var(--sun);transition:width .3s}
+.top{display:flex;justify-content:space-between;color:var(--soft);font-size:14px;margin-bottom:6px}
+.grade{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.grade button{min-height:58px;font-size:17px}
+.res{border-radius:14px;padding:12px 14px;margin-top:12px;font-weight:600}
+.res.good{background:color-mix(in srgb,var(--ok) 16%,transparent);color:light-dark(#0f5c33,#7ee0a6)}
+.res.no{background:color-mix(in srgb,var(--bad) 14%,transparent);color:light-dark(#8d2018,#ff9d94)}
+.res .ans{display:block;font-size:20px;margin-top:4px;color:var(--ink)}
+.empty{text-align:center;padding:40px 10px;color:var(--soft)}
+.empty b{display:block;color:var(--ink);font-size:20px;margin-bottom:6px}
+.preview{font-size:14px;border:1px solid var(--line);border-radius:10px;max-height:220px;overflow:auto;background:var(--panel)}
+.preview div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;padding:6px 10px;border-bottom:1px solid var(--line)}
+.preview div:last-child{border:0}
+.list{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.list div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);font-size:15px;align-items:center}
+.list div:last-child{border:0}
+.dot{width:10px;height:10px;border-radius:50%}
+h2{font-size:22px;margin:18px 0 6px}
+.modal{position:fixed;inset:0;background:rgba(5,10,20,.5);display:flex;align-items:flex-end;justify-content:center;z-index:20;padding:16px}
+.modal>div{background:var(--bg);border-radius:18px;padding:18px;max-width:520px;width:100%}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><button id="back" class="ghost" aria-label="Back" hidden>&larr;</button><h1 id="title">Flashcards</h1><button id="menu" hidden>Backup</button></header>
+<main id="app"><p>Loading…</p></main>
+<div id="modal"></div>
+<script>
+{
+const KEY='fc.v1';
+const DAY=864e5;
+const STEPS=[0,1,3,7,16,35,90]; // days until next review per box
+let db={decks:[]};
+try{const s=localStorage.getItem(KEY);if(s)db=JSON.parse(s)}catch(e){}
+let memOnly=false;
+function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){memOnly=true}}
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const LANGS=[['pt-PT','Portuguese (Portugal)'],['pt-BR','Portuguese (Brazil)'],['es-ES','Spanish'],['en-GB','English'],['de-DE','German'],['fr-FR','French'],['it-IT','Italian'],['pl-PL','Polish'],['nl-NL','Dutch'],['sv-SE','Swedish'],['','Other / no audio']];
+const SPK='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
+
+// ---------- parsing pasted text ----------
+function splitLine(l){
+  const clean=x=>x.trim().replace(/^"(.*)"$/s,'$1').replace(/""/g,'"').trim();
+  let p;
+  if(l.includes('\t'))p=l.split('\t');
+  else if(l.includes(';'))p=l.split(';');
+  else if(/\s=\s|=/.test(l))p=l.split('=');
+  else if(/\s[-–—]\s/.test(l))p=l.split(/\s[-–—]\s/);
+  else return null;
+  const parts=p.map(clean).filter(x=>x!=='');
+  if(parts.length<2)return null;
+  return [parts[0],parts.slice(1).join(', ')];
+}
+function parse(text,swap){
+  const out=[];let skipped=0;
+  for(const raw of text.replace(/\r/g,'').split('\n')){
+    if(!raw.trim())continue;
+    const r=splitLine(raw);
+    if(!r){skipped++;continue}
+    out.push(swap?[r[1],r[0]]:r);
+  }
+  return {pairs:out,skipped};
+}
+
+// ---------- scheduling ----------
+const now=()=>Date.now();
+const isNew=c=>!c.seen;
+const known=c=>c.box>=2;
+function status(c){return isNew(c)?'new':known(c)?'known':'learning'}
+function counts(d){const r={new:0,learning:0,known:0,due:0};for(const c of d.cards){r[status(c)]++;if(!isNew(c)&&c.due<=now())r.due++}return r}
+function grade(c,right){
+  c.seen=(c.seen||0)+1;
+  if(right){c.box=Math.min((c.box||0)+1,STEPS.length-1);c.due=now()+STEPS[c.box]*DAY-36e5}
+  else{c.box=0;c.due=now()}
+}
+
+// ---------- answer checking ----------
+const strip=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'');
+const norm=s=>s.toLowerCase().replace(/\([^)]*\)/g,' ').replace(/[.,!?¿¡:;"'’“”«»]/g,' ').replace(/\s+/g,' ').trim();
+function check(typed,answer){
+  const t=norm(typed);if(!t)return 'no';
+  const opts=[answer,...answer.split(/[,/;]|\bor\b|\blub\b|\bou\b/)].map(norm).filter(Boolean);
+  // also allow without leading articles
+  const art=/^(o|a|os|as|um|uma|the|to|el|la|los|las|der|die|das|le|la|les)\s+/;
+  const all=new Set();for(const o of opts){all.add(o);all.add(o.replace(art,''))}
+  if(all.has(t)||all.has(t.replace(art,'')))return 'yes';
+  const ts=strip(t);for(const o of all)if(strip(o)===ts||strip(o)===ts.replace(art,''))return 'accent';
+  return 'no';
+}
+
+// ---------- speech ----------
+function speak(text,lang){
+  try{
+    if(!lang||!('speechSynthesis' in window))return;
+    speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(text);u.lang=lang;
+    const v=speechSynthesis.getVoices().find(v=>v.lang.replace('_','-')===lang)||speechSynthesis.getVoices().find(v=>v.lang.startsWith(lang.slice(0,2)));
+    if(v)u.voice=v;u.rate=.9;speechSynthesis.speak(u);
+  }catch(e){}
+}
+
+// ---------- views ----------
+let view={name:'home'};
+function go(v){view=v;render();window.scrollTo(0,0)}
+function head(title,back,menu){$('title').textContent=title;$('back').hidden=!back;$('menu').hidden=!menu}
+const deckById=id=>db.decks.find(d=>d.id===id);
+
+function render(){
+  const v=view, app=$('app');
+  if(v.name==='home'){
+    head('Flashcards',false,true);
+    if(!db.decks.length){
+      app.innerHTML=`<div class="empty"><b>No decks yet</b>Copy two columns from Excel (word and translation), then paste them into a new deck.</div><div class="big"><button class="pri" id="nw">New deck <small>paste your words</small></button><button id="demo">Try a sample deck <small>12 Portuguese words</small></button></div>`;
+      $('nw').onclick=()=>go({name:'edit'});
+      $('demo').onclick=()=>{makeDeck('Sample: Portuguese basics','pt-PT',parse(DEMO).pairs);};
+    }else{
+      app.innerHTML=db.decks.map(d=>{const c=counts(d),n=d.cards.length||1;
+        return `<button class="deck" data-id="${esc(d.id)}"><span style="flex:1"><b>${esc(d.name)}</b><span class="hint">${d.cards.length} words · ${c.known} known</span><span class="bar"><i style="width:${c.known/n*100}%;background:var(--ok)"></i><i style="width:${c.learning/n*100}%;background:var(--sun)"></i></span></span>${c.due?`<span class="due">${c.due} due</span>`:''}</button>`}).join('')+
+        `<div class="big"><button class="pri" id="nw">New deck <small>paste from Excel</small></button></div>`+
+        (memOnly?`<p class="hint">This browser is not letting the app save. Use Backup to keep a copy of your decks.</p>`:'');
+      app.querySelectorAll('.deck').forEach(b=>b.onclick=()=>go({name:'deck',id:b.dataset.id}));
+      $('nw').onclick=()=>go({name:'edit'});
+    }
+  }
+  else if(v.name==='deck'){
+    const d=deckById(v.id);if(!d)return go({name:'home'});
+    head(d.name,true,false);
+    const c=counts(d);d.dir=d.dir||'fb';
+    const newAvail=Math.min(c.new,20);
+    app.innerHTML=`
+      <div class="stats"><div><b style="color:var(--ok)">${c.known}</b><span>Known</span></div><div><b style="color:#c48d00">${c.learning}</b><span>Still learning</span></div><div><b>${c.new}</b><span>New</span></div></div>
+      <label>Show first</label>
+      <div class="seg" id="dir">${[['fb','Word'],['bf','Translation'],['mix','Mixed']].map(([k,t])=>`<button data-k="${k}" aria-pressed="${d.dir===k}">${t}</button>`).join('')}</div>
+      <div class="big">
+        <button class="pri" id="learn">Learn <small>${c.due} due + ${newAvail} new</small></button>
+        <button id="flip">Flashcards <small>all ${d.cards.length}, tap to flip</small></button>
+        <button id="write">Write <small>type the answer</small></button>
+        <button id="weak" ${c.learning?'':'disabled'}>Practise weak words <small>${c.learning} still learning</small></button>
+      </div>
+      <h2>Words</h2>
+      <div class="row"><button id="add">Add words</button><button id="ed">Edit</button></div>
+      <p class="hint"><span class="dot" style="display:inline-block;background:var(--ok)"></span> known · <span class="dot" style="display:inline-block;background:var(--sun)"></span> still learning · <span class="dot" style="display:inline-block;background:var(--line)"></span> new</p>
+      <div class="list">${d.cards.map(x=>`<div><span>${esc(x.f)}</span><span style="color:var(--soft)">${esc(x.b)}</span><span class="dot" style="background:${{known:'var(--ok)',learning:'var(--sun)',new:'var(--line)'}[status(x)]}"></span></div>`).join('')}</div>
+      <div class="row" style="margin-top:18px"><button id="reset" class="ghost">Reset progress</button><button id="del" class="ghost" style="color:var(--bad)">Delete deck</button></div>`;
+    app.querySelectorAll('#dir button').forEach(b=>b.onclick=()=>{d.dir=b.dataset.k;save();render()});
+    const due=()=>d.cards.filter(x=>!isNew(x)&&x.due<=now()).sort((a,b)=>a.due-b.due);
+    $('learn').onclick=()=>{const q=[...shuffle(due()),...d.cards.filter(isNew).slice(0,20)];
+      if(!q.length)return toast('Nothing due right now. Come back later, or use Flashcards to practise everything.');
+      start(d,q,'mixed')};
+    $('flip').onclick=()=>start(d,shuffle([...d.cards]),'flip');
+    $('write').onclick=()=>start(d,shuffle([...d.cards]),'write');
+    $('weak').onclick=()=>start(d,shuffle(d.cards.filter(x=>status(x)==='learning')),'mixed');
+    $('add').onclick=()=>go({name:'edit',id:d.id,add:true});
+    $('ed').onclick=()=>go({name:'edit',id:d.id});
+    $('reset').onclick=()=>ask('Reset progress for this deck? All words go back to new.','Reset',()=>{d.cards.forEach(x=>{x.box=0;x.due=0;x.seen=0});save();render()});
+    $('del').onclick=()=>ask(`Delete “${d.name}”? This cannot be undone.`,'Delete',()=>{db.decks=db.decks.filter(x=>x!==d);save();go({name:'home'})});
+  }
+  else if(v.name==='edit'){
+    const d=v.id?deckById(v.id):null;
+    const adding=!!v.add, editing=d&&!adding;
+    head(d?(adding?'Add words':'Edit deck'):'New deck',true,false);
+    const pre=editing?d.cards.map(x=>x.f+'\t'+x.b).join('\n'):'';
+    app.innerHTML=`
+      ${adding?'':`<label for="nm">Deck name</label><input id="nm" value="${esc(d?d.name:'')}" placeholder="e.g. Unit 3: food" autocomplete="off">
+      <label for="lg">Language of the first column</label><select id="lg">${LANGS.map(([k,t])=>`<option value="${k}" ${(d?d.lang:'pt-PT')===k?'selected':''}>${t}</option>`).join('')}</select>
+      <p class="hint">Used for the speaker button that reads words aloud.</p>`}
+      <label for="tx">${editing?'Words':'Paste your words'}</label>
+      <p class="hint">Copy two columns in Excel and paste here. One word per line. If you type by hand, separate with <b>=</b> or <b>;</b>, like <i>casa = house</i>.</p>
+      <textarea id="tx" placeholder="obrigado&#9;thank you&#10;a casa&#9;house" autocapitalize="off" autocorrect="off" spellcheck="false">${esc(pre)}</textarea>
+      <label style="font-weight:400;display:flex;gap:10px;align-items:center"><input type="checkbox" id="sw" style="width:22px;height:22px"> Swap columns (translation was in the first column)</label>
+      <div id="pv"></div>
+      <div class="row" style="margin-top:16px"><button class="pri" id="ok">${adding?'Add to deck':'Save deck'}</button></div>`;
+    const upd=()=>{const r=parse($('tx').value,$('sw').checked);
+      $('pv').innerHTML=r.pairs.length||r.skipped?`<p class="hint">${r.pairs.length} words found${r.skipped?`, ${r.skipped} line${r.skipped>1?'s':''} skipped (no second column)`:''}</p><div class="preview">${r.pairs.slice(0,60).map(p=>`<div><span>${esc(p[0])}</span><span>${esc(p[1])}</span></div>`).join('')}</div>`:''};
+    $('tx').oninput=upd;$('sw').onchange=upd;upd();
+    $('ok').onclick=()=>{
+      const r=parse($('tx').value,$('sw').checked);
+      if(adding){if(!r.pairs.length)return toast('No words found. Each line needs two columns.');
+        const have=new Set(d.cards.map(x=>x.f+'\u0000'+x.b));let n=0;
+        for(const[f,b]of r.pairs)if(!have.has(f+'\u0000'+b)){d.cards.push(card(f,b));n++}
+        save();toast(`${n} words added`);return go({name:'deck',id:d.id})}
+      const name=$('nm').value.trim()||'My words', lang=$('lg').value;
+      if(!r.pairs.length)return toast('No words found. Each line needs two columns.');
+      if(editing){
+        const old=new Map(d.cards.map(x=>[x.f+'\u0000'+x.b,x])),oldF=new Map(d.cards.map(x=>[x.f,x]));
+        d.cards=r.pairs.map(([f,b])=>{const o=old.get(f+'\u0000'+b)||oldF.get(f);return o?Object.assign(o,{f,b}):card(f,b)});
+        d.name=name;d.lang=lang;save();go({name:'deck',id:d.id});
+      } else makeDeck(name,lang,r.pairs);
+    };
+  }
+  else if(v.name==='study') renderStudy();
+  else if(v.name==='done'){
+    const s=v.s;head(s.deck.name,true,false);
+    const c=counts(s.deck);
+    app.innerHTML=`<div class="empty" style="padding-top:24px"><b>Round finished</b>${s.right} right first time out of ${s.total}</div>
+      <div class="stats"><div><b style="color:var(--ok)">${c.known}</b><span>Known</span></div><div><b style="color:#c48d00">${c.learning}</b><span>Still learning</span></div><div><b>${c.new}</b><span>New</span></div></div>
+      ${s.missed.length?`<h2>Words to look at again</h2><div class="list">${s.missed.map(x=>`<div><span>${esc(x.f)}</span><span style="color:var(--soft)">${esc(x.b)}</span><span></span></div>`).join('')}</div>`:''}
+      <div class="big"><button class="pri" id="again" ${s.missed.length?'':'hidden'}>Practise these ${s.missed.length} again</button><button id="bk">Back to deck</button></div>`;
+    $('again').onclick=()=>start(s.deck,shuffle([...s.missed]),s.mode);
+    $('bk').onclick=()=>go({name:'deck',id:s.deck.id});
+  }
+}
+
+function card(f,b){return{id:uid(),f,b,box:0,due:0,seen:0}}
+function makeDeck(name,lang,pairs){const d={id:uid(),name,lang,dir:'fb',cards:pairs.map(([f,b])=>card(f,b)),created:now()};db.decks.unshift(d);save();go({name:'deck',id:d.id})}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+
+// ---------- study session ----------
+// mode: flip (self-grade), write (type), mixed (flip for new/weak cards, typing once a word is in box 2+)
+function start(deck,cards,mode){
+  if(!cards.length)return toast('No words here yet.');
+  const s={deck,mode,queue:cards.slice(),total:cards.length,doneIds:new Set(),firstTry:new Map(),right:0,missed:[],shown:false,typed:null};
+  go({name:'study',s});
+}
+function sideOf(s,c){const dir=s.deck.dir||'fb';if(dir==='mix'){c._d=c._d??(Math.random()<.5?'fb':'bf');return c._d}return dir}
+function renderStudy(){
+  const s=view.s,app=$('app'),d=s.deck;
+  if(!s.queue.length)return go({name:'done',s});
+  const c=s.queue[0],dir=sideOf(s,c);
+  const q=dir==='fb'?c.f:c.b, a=dir==='fb'?c.b:c.f;
+  const typing=s.mode==='write'||(s.mode==='mixed'&&(c.box||0)>=2);
+  const doneN=s.doneIds.size;
+  head(d.name,true,false);
+  const qSpeak=dir==='fb'&&d.lang, aSpeak=dir==='bf'&&d.lang;
+  let body;
+  if(!typing){
+    body=`<div class="card" id="cd" role="button" tabindex="0" aria-label="Flip card">
+      ${qSpeak?`<button class="spk" id="sq" aria-label="Say it">${SPK}</button>`:''}
+      <div class="w">${esc(q)}</div>
+      ${s.shown?`<div class="a">${esc(a)}${aSpeak?` <button class="spk" style="position:static;display:inline-flex;vertical-align:middle" id="sa" aria-label="Say it">${SPK}</button>`:''}</div>`:'<span class="tap">Tap to see the answer</span>'}
+    </div>
+    ${s.shown?`<div class="grade"><button class="bad" id="no">Still learning</button><button class="ok" id="yes">I knew it</button></div>`:`<div class="grade" style="grid-template-columns:1fr"><button class="pri" id="show">Show answer</button></div>`}`;
+  } else {
+    const r=s.typed;
+    body=`<div class="card" style="min-height:min(34vh,280px);cursor:default">
+      ${qSpeak?`<button class="spk" id="sq" aria-label="Say it">${SPK}</button>`:''}
+      <div class="w">${esc(q)}</div></div>
+      <form id="fm" style="margin-top:14px" autocomplete="off"><input id="ans" placeholder="Type the answer" autocapitalize="off" autocorrect="off" spellcheck="false" ${r?'disabled':''} value="${r?esc(r.t):''}">
+      ${r?'':`<div class="grade"><button type="button" id="idk">Don't know</button><button class="pri" type="submit">Check</button></div>`}</form>
+      ${r?`<div class="res ${r.ok?'good':'no'}">${r.ok?(r.v==='accent'?'Right, but check the accents':'Correct'):'Not quite. The answer is'}<span class="ans">${esc(a)}${aSpeak?` <button class="spk" style="position:static;display:inline-flex;vertical-align:middle" id="sa" aria-label="Say it">${SPK}</button>`:''}</span></div>
+      <div class="grade">${r.ok?'<span></span>':'<button id="over">I was right</button>'}<button class="pri" id="nx">Next</button></div>`:''}`;
+  }
+  app.innerHTML=`<div class="top"><span>${doneN} of ${s.total} done</span><span>${s.queue.length} left</span></div><div class="prog"><i style="width:${doneN/s.total*100}%"></i></div>${body}`;
+  const say=(e,t)=>{e&&e.stopPropagation();speak(t,d.lang)};
+  if($('sq'))$('sq').onclick=e=>say(e,c.f);
+  if($('sa'))$('sa').onclick=e=>say(e,c.f);
+  if(!typing){
+    const flip=()=>{if(!s.shown){s.shown=true;if(aSpeak&&s.auto)speak(c.f,d.lang);renderStudy()}else{s.shown=false;renderStudy()}};
+    $('cd').onclick=flip;$('cd').onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();flip()}};
+    if($('show'))$('show').onclick=flip;
+    if($('yes'))$('yes').onclick=()=>answer(true);
+    if($('no'))$('no').onclick=()=>answer(false);
+  } else {
+    const r=s.typed;
+    if(!r){$('ans').focus();
+      $('fm').onsubmit=e=>{e.preventDefault();const t=$('ans').value;if(!t.trim())return;const v=check(t,a);s.typed={t,v,ok:v!=='no'};renderStudy()};
+      $('idk').onclick=()=>{s.typed={t:'',v:'no',ok:false};renderStudy()};
+    } else {
+      $('fm').onsubmit=e=>e.preventDefault();
+      $('nx').onclick=()=>answer(r.ok);$('nx').focus();
+      if($('over'))$('over').onclick=()=>answer(true);
+    }
+  }
+}
+function answer(right){
+  const s=view.s,c=s.queue.shift();
+  const first=!s.firstTry.has(c.id);
+  if(first){s.firstTry.set(c.id,right);if(right)s.right++;else s.missed.push(c)}
+  // only the first answer in a round moves the card between boxes; a later fix keeps it in box 1
+  if(first)grade(c,right);else if(right&&!c.box){c.box=1;c.due=now()+DAY-36e5}
+  if(right)s.doneIds.add(c.id);
+  else{const pos=Math.min(s.queue.length,3+Math.floor(Math.random()*3));s.queue.splice(pos,0,c)}
+  s.shown=false;s.typed=null;delete c._d;save();renderStudy();
+}
+
+// ---------- small dialogs ----------
+function ask(msg,okText,fn){
+  $('modal').innerHTML=`<div class="modal"><div><p style="margin-top:0">${esc(msg)}</p><div class="row"><button id="mc">Cancel</button><button class="bad" id="mo">${esc(okText)}</button></div></div></div>`;
+  $('mc').onclick=()=>$('modal').innerHTML='';$('mo').onclick=()=>{$('modal').innerHTML='';fn()};
+}
+let tt;function toast(msg){
+  $('modal').innerHTML=`<div class="modal" style="background:transparent;pointer-events:none"><div style="background:var(--ink);color:var(--bg)">${esc(msg)}</div></div>`;
+  clearTimeout(tt);tt=setTimeout(()=>$('modal').innerHTML='',2600);
+}
+function backup(){
+  $('modal').innerHTML=`<div class="modal"><div>
+    <h2 style="margin-top:0">Backup</h2>
+    <p class="hint">Your decks live only on this phone. Copy this text and keep it in Notes or email it to yourself. To restore, paste it back here and press Restore.</p>
+    <textarea id="bk" style="min-height:140px">${esc(JSON.stringify(db))}</textarea>
+    <div class="row" style="margin-top:10px"><button id="cp">Copy</button><button id="rs">Restore</button><button id="cl" class="pri">Close</button></div></div></div>`;
+  $('cl').onclick=()=>$('modal').innerHTML='';
+  $('cp').onclick=async()=>{try{await navigator.clipboard.writeText($('bk').value);$('cp').textContent='Copied'}catch(e){$('bk').select();$('cp').textContent='Selected, copy it now'}};
+  $('rs').onclick=()=>{try{const n=JSON.parse($('bk').value);if(!Array.isArray(n.decks))throw 0;
+    const ids=new Set(db.decks.map(d=>d.id));let k=0;for(const d of n.decks)if(!ids.has(d.id)){db.decks.push(d);k++}
+    save();$('modal').innerHTML='';toast(k?`${k} deck${k>1?'s':''} restored`:'Those decks are already here');render()}catch(e){toast('That text is not a backup from this app.')}};
+}
+
+const DEMO=`obrigado / obrigada\tthank you
+bom dia\tgood morning
+a casa\thouse
+o pão\tbread
+a água\twater
+o comboio\ttrain
+a chave\tkey
+amanhã\ttomorrow
+o pequeno-almoço\tbreakfast
+a rua\tstreet
+falar\tto speak
+cansado\ttired`;
+
+$('back').onclick=()=>{const v=view;if(v.name==='study'||v.name==='done')go({name:'deck',id:(v.s.deck).id});else if(v.name==='edit'&&v.id)go({name:'deck',id:v.id});else go({name:'home'})};
+$('menu').onclick=backup;
+try{speechSynthesis.getVoices()}catch(e){}
+render();
+
+// installable offline app: only works when served from its own site, not inside a preview frame
+try{if('serviceWorker' in navigator&&location.protocol==='https:'&&window.top===window.self)navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+}
+</script>
+</body>
+</html>
